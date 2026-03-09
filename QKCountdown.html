@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>tr('QK Countdown')</title>
+    <link rel="icon" type="image/svg+xml" href="images/qk-countdown.svg">
+
+    <!-- iCUE Widget Metadata -->
+    <meta name="x-icue-widget-preview" content="resources/CountdownPreview.png">
+    <meta name="x-icue-restrictions"
+        data-restrictions='[{"device":"dashboard_lcd"}]'>
+
+    <!-- Properties: Group 1 - Countdown Settings -->
+    <meta name="x-icue-property" content="eventLabel"
+        data-label="tr('Event Name')" data-type="textfield" data-default="''"
+        data-placeholder="tr('e.g. Vacation')">
+    <meta name="x-icue-property" content="targetYear"
+        data-label="tr('Year')" data-type="slider"
+        data-default="2026" data-min="2024" data-max="2100" data-step="1">
+    <meta name="x-icue-property" content="targetMonth"
+        data-label="tr('Month')" data-type="slider"
+        data-default="1" data-min="1" data-max="12" data-step="1">
+    <meta name="x-icue-property" content="targetDay"
+        data-label="tr('Day')" data-type="slider"
+        data-default="1" data-min="1" data-max="31" data-step="1">
+    <meta name="x-icue-property" content="targetHour"
+        data-label="tr('Hour (0-23)')" data-type="slider"
+        data-default="0" data-min="0" data-max="23" data-step="1">
+    <meta name="x-icue-property" content="targetMinute"
+        data-label="tr('Minute')" data-type="slider"
+        data-default="0" data-min="0" data-max="59" data-step="1">
+
+    <!-- Properties: Group 2 - Appearance (DP-mapped) -->
+    <meta name="x-icue-property" content="textColor"
+        data-label="tr('Text Color')" data-type="color" data-default="'#E0E0E0'">
+    <meta name="x-icue-property" content="accentColor"
+        data-label="tr('Accent Color')" data-type="color" data-default="'#00BCD4'">
+    <meta name="x-icue-property" content="backgroundColor"
+        data-label="tr('Background Color')" data-type="color" data-default="'#0A0A0A'">
+    <meta name="x-icue-property" content="transparency"
+        data-label="tr('Transparency')" data-type="slider"
+        data-default="0" data-min="0" data-max="100" data-step="1" unit-label="%">
+
+    <!-- Property Groups -->
+    <script type="application/json" id="x-icue-groups">
+    [
+        {
+            "title": "tr('QK Countdown')",
+            "properties": ["eventLabel", "targetYear", "targetMonth", "targetDay", "targetHour", "targetMinute"]
+        },
+        {
+            "title": "tr('Appearance')",
+            "properties": ["textColor", "accentColor", "backgroundColor", "transparency"]
+        }
+    ]
+    </script>
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --text-color: #E0E0E0;
+            --accent-color: #00BCD4;
+            --bg-color: #0A0A0A;
+            --widget-opacity: 1.0;
+        }
+
+        @font-face {
+            font-family: 'OpenSansSemiBold';
+            src: url('qrc:/fonts/OpenSans-SemiBold.ttf');
+        }
+        @font-face {
+            font-family: 'BebasNeuePro-SemiExpBold';
+            src: url('qrc:/fonts/BebasNeuePro-SemiExpBold.otf');
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'OpenSansSemiBold', 'Segoe UI', sans-serif;
+            background: transparent;
+            color: var(--text-color);
+            user-select: none;
+        }
+
+        .container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            background-color: color-mix(in srgb, var(--bg-color), transparent calc((1 - var(--widget-opacity)) * 100%));
+        }
+
+        .content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2vh;
+        }
+
+        /* Event label */
+        .event-label {
+            font-size: 3.5vh;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 0.3vw;
+            opacity: 0.8;
+            text-align: center;
+            max-width: 90vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* Time segments */
+        .time-row {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3vh;
+        }
+
+        .time-segment {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .time-value {
+            font-family: 'BebasNeuePro-SemiExpBold', 'Segoe UI', sans-serif;
+            font-size: 18vh;
+            line-height: 1;
+            color: var(--text-color);
+        }
+
+        .time-unit {
+            font-size: 2.5vh;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 0.15vw;
+            opacity: 0.6;
+            margin-top: 0.5vh;
+        }
+
+        .time-separator {
+            font-family: 'BebasNeuePro-SemiExpBold', 'Segoe UI', sans-serif;
+            font-size: 14vh;
+            color: var(--text-color);
+            opacity: 0.2;
+            line-height: 1;
+            padding-bottom: 3.5vh;
+        }
+
+        /* Target date display */
+        .target-date {
+            font-size: 2.5vh;
+            opacity: 0.25;
+            text-align: center;
+        }
+
+        /* Completed state */
+        .completed-msg {
+            font-family: 'BebasNeuePro-SemiExpBold', 'Segoe UI', sans-serif;
+            font-size: 12vh;
+            color: var(--accent-color);
+            text-align: center;
+            display: none;
+        }
+
+        .content.done .time-row { display: none; }
+        .content.done .target-date { display: none; }
+        .content.done .completed-msg { display: block; }
+
+        /* Progress bar */
+        .progress-wrap {
+            width: 60%;
+            max-width: 80vh;
+            height: 0.6vh;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 1vh;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--accent-color);
+            border-radius: 1vh;
+            transition: width 1s linear;
+            opacity: 0.6;
+        }
+
+        .content.done .progress-wrap { display: none; }
+
+        /* ---- Responsive: S horizontal ---- */
+        @media (min-aspect-ratio: 200/100) and (max-height: 500px) {
+            .event-label { font-size: 6vh; }
+            .time-value { font-size: 30vh; }
+            .time-unit { font-size: 4.5vh; }
+            .time-separator { font-size: 24vh; padding-bottom: 5vh; }
+            .target-date { font-size: 4.5vh; }
+            .content { gap: 3vh; }
+            .completed-msg { font-size: 20vh; }
+            .progress-wrap { height: 1.2vh; }
+        }
+
+        /* ---- Responsive: M horizontal (square-ish) ---- */
+        @media (max-aspect-ratio: 180/100) and (min-aspect-ratio: 90/100) and (min-height: 500px) {
+            .time-value { font-size: 13vh; }
+            .time-separator { font-size: 10vh; padding-bottom: 2.5vh; }
+            .time-unit { font-size: 2.2vh; }
+        }
+
+        /* ---- Responsive: S vertical ---- */
+        @media (max-aspect-ratio: 180/100) and (min-aspect-ratio: 90/100) and (max-height: 500px) {
+            .time-value { font-size: 14vh; }
+            .time-separator { font-size: 10vh; padding-bottom: 3vh; }
+            .time-unit { font-size: 2.5vh; }
+        }
+
+        /* ---- Responsive: Portrait ---- */
+        @media (max-aspect-ratio: 90/100) {
+            .content {
+                gap: 2.5vw;
+            }
+            .event-label { font-size: 4vw; }
+            .time-row {
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 4vw;
+            }
+            .time-value { font-size: 14vw; }
+            .time-unit { font-size: 3vw; margin-top: 0.5vw; }
+            .time-separator { display: none; }
+            .target-date { font-size: 3vw; }
+            .completed-msg { font-size: 14vw; }
+            .progress-wrap {
+                width: 80%;
+                max-width: none;
+                height: 0.8vw;
+            }
+        }
+
+        /* ---- Very tall portrait ---- */
+        @media (max-aspect-ratio: 50/100) {
+            .time-row {
+                flex-direction: column;
+                align-items: center;
+                gap: 3vw;
+            }
+            .time-separator { display: none; }
+            .time-value { font-size: 22vw; }
+            .time-unit { font-size: 3.5vw; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="content" id="content">
+            <div class="event-label" id="event-label"></div>
+
+            <div class="time-row" id="time-row">
+                <div class="time-segment" id="seg-days">
+                    <div class="time-value" id="val-days">00</div>
+                    <div class="time-unit">Days</div>
+                </div>
+                <div class="time-separator">:</div>
+                <div class="time-segment" id="seg-hours">
+                    <div class="time-value" id="val-hours">00</div>
+                    <div class="time-unit">Hours</div>
+                </div>
+                <div class="time-separator">:</div>
+                <div class="time-segment" id="seg-minutes">
+                    <div class="time-value" id="val-minutes">00</div>
+                    <div class="time-unit">Min</div>
+                </div>
+                <div class="time-separator">:</div>
+                <div class="time-segment" id="seg-seconds">
+                    <div class="time-value" id="val-seconds">00</div>
+                    <div class="time-unit">Sec</div>
+                </div>
+            </div>
+
+            <div class="progress-wrap">
+                <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+            </div>
+
+            <div class="target-date" id="target-date"></div>
+
+            <div class="completed-msg" id="completed-msg">Complete!</div>
+        </div>
+    </div>
+
+    <script>
+    'use strict';
+
+    const cfg = {
+        label: '',
+        year: 2026,
+        month: 1,
+        day: 1,
+        hour: 0,
+        minute: 0
+    };
+
+    let startTime = null;
+    let targetTime = null;
+
+    const valDays = document.getElementById('val-days');
+    const valHours = document.getElementById('val-hours');
+    const valMinutes = document.getElementById('val-minutes');
+    const valSeconds = document.getElementById('val-seconds');
+    const eventLabel = document.getElementById('event-label');
+    const targetDateEl = document.getElementById('target-date');
+    const contentEl = document.getElementById('content');
+    const progressBar = document.getElementById('progress-bar');
+
+    function pad(n) {
+        return n < 10 ? '0' + n : String(n);
+    }
+
+    function buildTarget() {
+        targetTime = new Date(cfg.year, cfg.month - 1, cfg.day, cfg.hour, cfg.minute, 0);
+        startTime = new Date();
+
+        // Format target date
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        let dateStr = months[cfg.month - 1] + ' ' + cfg.day + ', ' + cfg.year;
+        if (cfg.hour > 0 || cfg.minute > 0) {
+            const h12 = cfg.hour % 12 || 12;
+            const ampm = cfg.hour < 12 ? 'AM' : 'PM';
+            dateStr += ' at ' + h12 + ':' + pad(cfg.minute) + ' ' + ampm;
+        }
+        targetDateEl.textContent = dateStr;
+
+        // Show/hide label
+        eventLabel.textContent = cfg.label || '';
+        eventLabel.style.display = cfg.label ? '' : 'none';
+    }
+
+    function tick() {
+        const now = new Date();
+        const diff = targetTime - now;
+
+        if (diff <= 0) {
+            contentEl.classList.add('done');
+            progressBar.style.width = '100%';
+            return;
+        }
+
+        contentEl.classList.remove('done');
+
+        const totalSec = Math.floor(diff / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const minutes = Math.floor((totalSec % 3600) / 60);
+        const seconds = totalSec % 60;
+
+        valDays.textContent = days;
+        valHours.textContent = pad(hours);
+        valMinutes.textContent = pad(minutes);
+        valSeconds.textContent = pad(seconds);
+
+        // Progress bar
+        const totalDuration = targetTime - startTime;
+        if (totalDuration > 0) {
+            const elapsed = now - startTime;
+            const pct = Math.min(100, Math.max(0, (elapsed / totalDuration) * 100));
+            progressBar.style.width = pct.toFixed(2) + '%';
+        }
+    }
+
+    /* ---- iCUE Integration ---- */
+    function readSettings() {
+        try {
+            if (typeof textColor !== 'undefined')
+                document.documentElement.style.setProperty('--text-color', textColor);
+            if (typeof accentColor !== 'undefined')
+                document.documentElement.style.setProperty('--accent-color', accentColor);
+            if (typeof backgroundColor !== 'undefined')
+                document.documentElement.style.setProperty('--bg-color', backgroundColor);
+            if (typeof transparency !== 'undefined')
+                document.documentElement.style.setProperty('--widget-opacity', 1 - (transparency / 100));
+
+            if (typeof eventLabel !== 'undefined') cfg.label = eventLabel;
+            if (typeof targetYear !== 'undefined') cfg.year = targetYear;
+            if (typeof targetMonth !== 'undefined') cfg.month = targetMonth;
+            if (typeof targetDay !== 'undefined') cfg.day = targetDay;
+            if (typeof targetHour !== 'undefined') cfg.hour = targetHour;
+            if (typeof targetMinute !== 'undefined') cfg.minute = targetMinute;
+
+            buildTarget();
+        } catch (e) {}
+    }
+
+    function onInit() {
+        readSettings();
+        buildTarget();
+        tick();
+        setInterval(tick, 1000);
+    }
+
+    var iCUE_initialized = false;
+    var icueEvents = {
+        onICUEInitialized: function() {
+            iCUE_initialized = true;
+            onInit();
+        },
+        onDataUpdated: function() {
+            readSettings();
+            tick();
+        }
+    };
+
+    if (typeof iCUE_initialized === 'undefined') { onInit(); }
+    </script>
+</body>
+</html>
